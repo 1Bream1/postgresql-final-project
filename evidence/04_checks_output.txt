@@ -1,0 +1,82 @@
+-- 04_checks.sql — CRUD, транзакции, проверка ограничений
+-- Запускать после 01_schema.sql и 02_seed.sql.
+-- ===== 1. ROLLBACK: INSERT / UPDATE / DELETE на тестовой записи =====
+BEGIN;
+BEGIN
+INSERT INTO customers (full_name, email) VALUES ('Тест Тестов', 'test@example.com');
+INSERT 0 1
+SELECT customer_id, full_name, email FROM customers WHERE email = 'test@example.com';   -- запись есть
+ customer_id |       full_name       |      email       
+-------------+-----------------------+------------------
+          34 | Тест Тестов | test@example.com
+(1 row)
+
+UPDATE customers SET phone = '+77019999999' WHERE email = 'test@example.com';
+UPDATE 1
+SELECT full_name, phone FROM customers WHERE email = 'test@example.com';                -- телефон изменён
+       full_name       |    phone     
+-----------------------+--------------
+ Тест Тестов | +77019999999
+(1 row)
+
+DELETE FROM customers WHERE email = 'test@example.com';
+DELETE 1
+SELECT COUNT(*) AS found_inside_tx FROM customers WHERE email = 'test@example.com';     -- 0
+ found_inside_tx 
+-----------------
+               0
+(1 row)
+
+ROLLBACK;
+ROLLBACK
+-- После отката ничего не изменилось (записи нет, как и до транзакции):
+SELECT COUNT(*) AS found_after_rollback FROM customers WHERE email = 'test@example.com'; -- 0
+ found_after_rollback 
+----------------------
+                    0
+(1 row)
+
+-- ===== 2. COMMIT: допустимое изменение тестовых данных =====
+SELECT COUNT(*) AS customers_before FROM customers;
+ customers_before 
+------------------
+               12
+(1 row)
+
+BEGIN;
+BEGIN
+INSERT INTO customers (full_name, email, phone)
+VALUES ('Коммит Тестов', 'commit@example.com', '+77018888888');
+INSERT 0 1
+UPDATE customers SET phone = '+77017777777' WHERE email = 'commit@example.com';
+UPDATE 1
+COMMIT;
+COMMIT
+-- Изменения сохранены:
+SELECT customer_id, full_name, email, phone FROM customers WHERE email = 'commit@example.com';
+ customer_id |         full_name         |       email        |    phone     
+-------------+---------------------------+--------------------+--------------
+          35 | Коммит Тестов | commit@example.com | +77017777777
+(1 row)
+
+SELECT COUNT(*) AS customers_after FROM customers;
+ customers_after 
+-----------------
+              13
+(1 row)
+
+-- Очистка тестовой записи, чтобы данные остались исходными:
+DELETE FROM customers WHERE email = 'commit@example.com';
+DELETE 1
+-- Разница: ROLLBACK отменяет все изменения транзакции, COMMIT делает их постоянными.
+-- ===== 3. Проверка ограничений (ошибочные команды закомментированы) =====
+-- Запускайте по одной вручную и сохраняйте сообщение об ошибке в evidence/.
+-- 3.1 Отрицательная цена билета -> нарушение CHECK (price >= 0)
+-- INSERT INTO tickets (session_id, customer_id, seat_row, seat_number, price)
+-- VALUES (1, 1, 1, 1, -100);
+-- 3.2 Несуществующий внешний ключ (сеанс 999) -> нарушение FOREIGN KEY
+-- INSERT INTO tickets (session_id, customer_id, seat_row, seat_number, price)
+-- VALUES (999, 1, 1, 1, 1000);
+-- 3.3 (дополнительно) Продажа уже занятого места -> нарушение UNIQUE
+-- INSERT INTO tickets (session_id, customer_id, seat_row, seat_number, price)
+-- VALUES (1, 2, 3, 5, 2500);

@@ -1,0 +1,30 @@
+# Подтверждение восстановления backup.dump в пустую базу cinema_restore
+# Команды: pg_dump -Fc cinema -f backup.dump ; createdb cinema_restore ; pg_restore -d cinema_restore backup.dump
+
+## Таблицы в cinema_restore
+          List of relations
+ Schema |   Name    | Type  | Owner  
+--------+-----------+-------+--------
+ public | customers | table | pguser
+ public | genres    | table | pguser
+ public | halls     | table | pguser
+ public | movies    | table | pguser
+ public | sessions  | table | pguser
+ public | tickets   | table | pguser
+(6 rows)
+
+## Количество строк: оригинал (cinema) и копия (cinema_restore)
+--- cinema
+customers : 12
+genres : 6
+halls : 4
+movies : 10
+sessions : 15
+tickets : 34
+--- cinema_restore
+customers : 12
+genres : 6
+halls : 4
+movies : 10
+sessions : 15
+tickets : 34
